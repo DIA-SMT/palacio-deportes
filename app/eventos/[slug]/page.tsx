@@ -11,7 +11,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Separator } from '@/components/ui/separator';
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from '@/components/ui/breadcrumb';
-import { Calendar, Clock, MapPin, Share2, ExternalLink, AlertCircle } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Calendar, Clock, MapPin, Share2, ExternalLink, AlertCircle, Maximize2 } from 'lucide-react';
 import { getEventBySlug, getEvents, Event } from '@/data/events';
 import { isPastEvent } from '@/lib/utils';
 
@@ -23,6 +24,8 @@ export default function EventDetailPage() {
   const [similarEvents, setSimilarEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+  // Image shown full size in the lightbox (null = closed)
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   useEffect(() => {
     async function fetchEvent() {
@@ -150,15 +153,32 @@ export default function EventDetailPage() {
             </BreadcrumbList>
           </Breadcrumb>
 
-          {/* Hero Image */}
-          <div className="relative aspect-[21/9] rounded-2xl overflow-hidden mb-8">
+          {/* Hero Image: shown whole (object-contain) over a blurred copy, so flyers aren't cropped */}
+          <button
+            type="button"
+            onClick={() => event.image && setLightboxImage(event.image)}
+            disabled={!event.image}
+            className="group relative block w-full aspect-video md:aspect-[21/9] rounded-2xl overflow-hidden mb-8 bg-muted cursor-zoom-in disabled:cursor-default"
+            aria-label="Ver imagen completa"
+          >
+            <img
+              src={event.image || "/placeholder.svg"}
+              alt=""
+              aria-hidden="true"
+              className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-60"
+            />
             <img
               src={event.image || "/placeholder.svg"}
               alt={event.title}
-              className="w-full h-full object-cover"
+              className="relative w-full h-full object-contain"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-background via-transparent to-transparent" />
-          </div>
+            {event.image && (
+              <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-medium text-white opacity-90 transition-opacity group-hover:opacity-100">
+                <Maximize2 className="h-3.5 w-3.5" />
+                Ver completa
+              </span>
+            )}
+          </button>
 
           <div className="grid lg:grid-cols-3 gap-8">
             {/* Main Content */}
@@ -257,14 +277,20 @@ export default function EventDetailPage() {
                     <h2 className="text-2xl font-bold text-foreground mb-4">Galería</h2>
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
                       {event.gallery.map((image, index) => (
-                        <div key={index} className="aspect-square rounded-lg overflow-hidden">
+                        <button
+                          key={index}
+                          type="button"
+                          onClick={() => image && setLightboxImage(image)}
+                          className="aspect-square rounded-lg overflow-hidden cursor-zoom-in"
+                          aria-label={`Ver imagen ${index + 1} completa`}
+                        >
                           <img
                             src={image || "/placeholder.svg"}
                             alt={`${event.title} - imagen ${index + 1}`}
                             loading="lazy"
                             className="w-full h-full object-cover hover:scale-110 transition-transform duration-300"
                           />
-                        </div>
+                        </button>
                       ))}
                     </div>
                   </div>
@@ -369,6 +395,20 @@ export default function EventDetailPage() {
         </div>
       </main>
       <Footer />
+
+      {/* Lightbox: full image, closes on click outside, X or Esc */}
+      <Dialog open={!!lightboxImage} onOpenChange={(open) => !open && setLightboxImage(null)}>
+        <DialogContent className="w-auto max-w-[95vw] border-0 bg-transparent p-0 shadow-none sm:rounded-none [&>button]:rounded-full [&>button]:bg-black/70 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100">
+          <DialogTitle className="sr-only">{event.title}</DialogTitle>
+          {lightboxImage && (
+            <img
+              src={lightboxImage}
+              alt={event.title}
+              className="max-h-[90vh] max-w-[95vw] w-auto h-auto object-contain rounded-lg"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
